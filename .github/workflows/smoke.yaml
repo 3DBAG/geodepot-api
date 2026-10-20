@@ -1,0 +1,61 @@
+name: Corpus smoke test
+
+# Acceptance gate: run `geodepot-get prepare --suite all` from an empty cache
+# against the public immutable corpus release URL. This workflow is expected
+# to fail until the CityJSON corpus publishes its first Geodepot release
+# (https://data.3dgi.xyz/corpora/cityjson/releases/...); after that it must
+# stay green on every run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Corpus release version'
+        required: true
+        default: 'v1.2.0'
+  schedule:
+    # Weekly, Mondays 06:00 UTC.
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    env:
+      RELEASE: ${{ github.event.inputs.release || 'v1.2.0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev libssl-dev nlohmann-json3-dev libarchive-dev
+
+      - name: Build geodepot-get
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGD_BUILD_TESTING=OFF -DGD_BUILD_APPS=ON
+          cmake --build build --target geodepot-get
+
+      - name: Fetch lock file
+        run: |
+          curl -fsSL "https://data.3dgi.xyz/corpora/cityjson/releases/${RELEASE}/cityjson-corpus.lock" -o corpus.lock
+          cat corpus.lock
+
+      - name: prepare --suite all from an empty cache
+        run: |
+          root="$(build/apps/get/geodepot-get prepare --lock corpus.lock --suite all --cache cache)"
+          echo "Prepared root: ${root}"
+          test -n "${root}"
+          test -d "${root}"
+          test -f "${root}/index.geojson"
+          find "${root}/cases" -mindepth 1 -maxdepth 1 -type d | head
+          printf '%s' "${root}" > prepared_root.txt
+
+      - name: Offline rerun must succeed from the warm cache
+        run: |
+          expected="$(cat prepared_root.txt)"
+          offline_root="$(build/apps/get/geodepot-get prepare --lock corpus.lock --suite all --cache cache --offline)"
+          echo "Offline root: ${offline_root}"
+          test "${offline_root}" = "${expected}"

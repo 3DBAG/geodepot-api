@@ -1,25 +1,129 @@
-name: Package and Release
+name: Release
 
 on:
   push:
     tags:
-      - '*'
+      - 'v*'
   workflow_dispatch:
 
 permissions:
-  packages: write
   contents: write
 
-jobs:
+env:
+  VCPKG_ROOT: ${{ github.workspace }}/vcpkg
 
-  release:
-    runs-on: ubuntu-latest
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x64-linux-static
+            triplet: x64-linux-static
+            # Fully static glibc binaries are not portable; static libstdc++ is.
+            extra: -DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++
+          - os: windows-2022
+            target: x64-windows-static
+            triplet: x64-windows-static
+            extra: -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          - os: macos-14
+            target: x64-osx
+            triplet: x64-osx
+            # Cross-compile x86_64 on the arm64 runner.
+            extra: -DCMAKE_OSX_ARCHITECTURES=x86_64
+          - os: macos-14
+            target: arm64-osx
+            triplet: arm64-osx
+            extra: ''
     steps:
       - uses: actions/checkout@v4
-      - name: Release
+
+      - name: Clone vcpkg
+        run: git clone --depth 1 https://github.com/microsoft/vcpkg.git
+        shell: bash
+
+      - name: Bootstrap vcpkg
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./vcpkg/bootstrap-vcpkg.bat -disableMetrics
+          else
+            ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+          fi
+        shell: bash
+
+      - name: Set up vcpkg binary cache
+        run: mkdir -p build/vcpkg-binary-cache
+        shell: bash
+
+      - uses: actions/cache@v4
+        with:
+          path: build/vcpkg-binary-cache
+          key: vcpkg-bin-${{ matrix.target }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            vcpkg-bin-${{ matrix.target }}-
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_TARGET_TRIPLET=${{ matrix.triplet }} \
+            -DVCPKG_DEFAULT_BINARY_CACHE="$PWD/build/vcpkg-binary-cache" \
+            -DGD_BUILD_TESTING=OFF \
+            -DGD_BUILD_APPS=ON \
+            ${{ matrix.extra }}
+        shell: bash
+
+      - name: Build
+        run: cmake --build build --config Release --target geodepot-get
+        shell: bash
+
+      - name: Strip
+        if: runner.os != 'Windows'
+        run: strip build/apps/get/geodepot-get
+        shell: bash
+
+      - name: Stage artifact
+        run: |
+          mkdir -p dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp build/apps/get/Release/geodepot-get.exe "dist/geodepot-get-${{ matrix.target }}.exe"
+          else
+            cp build/apps/get/geodepot-get "dist/geodepot-get-${{ matrix.target }}"
+          fi
+          ls -l dist
+        shell: bash
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: geodepot-get-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Compute checksums
+        run: |
+          cd dist
+          sha256sum geodepot-get-* > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Attach to GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          prerelease: true
-          repository: 3DBAG/geodepot-api
-          token: ${{ secrets.GITHUB_TOKEN }}
-          files: geodepot-cmake/GeoDepot.cmake
+          files: |
+            dist/geodepot-get-*
+            dist/SHA256SUMS

@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-13 is Intel x86_64, macos-14 is arm64.
+        os: [ubuntu-24.04, windows-2022, macos-13, macos-14]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev libssl-dev nlohmann-json3-dev libarchive-dev
+
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install curl openssl@3 libarchive nlohmann-json
+
+      - name: Configure (Linux)
+        if: runner.os == 'Linux'
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DGD_BUILD_TESTING=ON -DGD_BUILD_APPS=ON -DGD_BUILD_INTEGRATION=OFF
+
+      - name: Configure (macOS)
+        if: runner.os == 'macOS'
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_PREFIX_PATH="$(brew --prefix)/opt/libarchive;$(brew --prefix)/opt/curl;$(brew --prefix)"
+          -DOPENSSL_ROOT_DIR="$(brew --prefix)/opt/openssl@3"
+          -DGD_BUILD_TESTING=ON -DGD_BUILD_APPS=ON -DGD_BUILD_INTEGRATION=OFF
+
+      - name: Configure (Windows)
+        if: runner.os == 'Windows'
+        run: >
+          cmake -S . -B build
+          -DCMAKE_TOOLCHAIN_FILE="%VCPKG_INSTALLATION_ROOT%\scripts\buildsystems\vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows
+          -DGD_BUILD_TESTING=ON -DGD_BUILD_APPS=ON -DGD_BUILD_INTEGRATION=OFF
+        shell: cmd
+
+      - name: Build
+        run: cmake --build build --config Release
+        shell: bash
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -C Release
+        shell: bash

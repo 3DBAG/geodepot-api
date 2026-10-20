@@ -2,63 +2,92 @@
   "version": 6,
   "configurePresets": [
     {
-      "name": "full-test",
-      "description": "Build with all dependencies, to test a full build.",
+      "name": "dev",
+      "description": "Local development: apps and hermetic tests.",
+      "binaryDir": "${sourceDir}/build/dev",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "GD_BUILD_TESTING": "ON",
-        "GD_BUILD_APPS": "ON",
-        "GD_BUILD_BINDINGS": "ON"
+        "GD_BUILD_APPS": "ON"
       },
       "warnings": {
         "dev": false
       }
     },
     {
-      "name": "gh-Linux",
-      "description": "Preset for github actions CI Linux configure",
-      "inherits": "full-test"
+      "name": "release",
+      "description": "Release build: geodepot-get only, system dependencies.",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "GD_BUILD_TESTING": "OFF",
+        "GD_BUILD_APPS": "ON"
+      },
+      "warnings": {
+        "dev": false
+      }
     },
     {
-      "name": "gh-macOS",
-      "description": "Preset for github actions CI macOS configure",
-      "inherits": "full-test"
+      "name": "vcpkg",
+      "description": "Base preset using the vcpkg toolchain and manifest.",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+      }
     },
     {
-      "name": "gh-Windows",
-      "description": "Preset for github actions CI Windows configure",
-      "inherits": "full-test"
+      "name": "windows-ci",
+      "description": "Windows CI: dynamic vcpkg dependencies, tests enabled.",
+      "inherits": "vcpkg",
+      "binaryDir": "${sourceDir}/build/windows-ci",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VCPKG_TARGET_TRIPLET": "x64-windows",
+        "GD_BUILD_TESTING": "ON",
+        "GD_BUILD_APPS": "ON",
+        "GD_BUILD_INTEGRATION": "OFF"
+      }
+    },
+    {
+      "name": "windows-release-static",
+      "description": "Windows release: static vcpkg dependencies and static CRT.",
+      "inherits": "vcpkg",
+      "binaryDir": "${sourceDir}/build/windows-release-static",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded",
+        "GD_BUILD_TESTING": "OFF",
+        "GD_BUILD_APPS": "ON"
+      }
     }
   ],
-  "buildPresets" : [
+  "buildPresets": [
     {
-      "name": "gh-Linux",
-      "description": "Preset for github actions CI Linux build",
-      "configurePreset": "gh-Linux",
-      "jobs": 4
+      "name": "dev",
+      "configurePreset": "dev"
     },
     {
-      "name": "gh-macOS",
-      "description": "Preset for github actions CI macOS build",
-      "configurePreset": "gh-macOS",
-      "jobs": 3
+      "name": "release",
+      "configurePreset": "release"
     },
     {
-      "name": "gh-Windows",
-      "description": "Preset for github actions CI Windows build",
-      "configurePreset": "gh-Windows",
-      "jobs": 4,
+      "name": "windows-ci",
+      "configurePreset": "windows-ci",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-release-static",
+      "configurePreset": "windows-release-static",
       "configuration": "Release"
     }
   ],
   "testPresets": [
     {
-      "name": "test-built",
-      "description": "Test the compiled targets in their build directory",
-      "configurePreset": "full-test",
+      "name": "dev",
+      "configurePreset": "dev",
       "output": {
-        "outputOnFailure": true,
-        "verbosity": "verbose"
+        "outputOnFailure": true
       }
     }
   ]
