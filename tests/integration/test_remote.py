@@ -109,13 +109,15 @@ def build_fixture(source: Path, fixture: Path, home: Path) -> tuple[list[str], d
 
 def write_release(fixture: Path, casespecs: list[str]) -> None:
     index = fixture / ".geodepot" / "index.geojson"
+    case_ids = [spec.split("/", 1)[0] for spec in casespecs]
     write_json(fixture / "release.json", {
         "version": VERSION,
-        "index_sha256": sha256(index),
+        "index": {"path": ".geodepot/index.geojson", "sha256": sha256(index)},
         "status": "complete",
+        "cases": {spec.split("/", 1)[0]: {"casespec": spec} for spec in casespecs},
         "suites": {
-            "all": {"casespecs": casespecs},
-            "small": {"casespecs": casespecs[:2]},
+            "all": {"casespecs": case_ids},
+            "small": {"casespecs": case_ids[:2]},
         },
     })
 

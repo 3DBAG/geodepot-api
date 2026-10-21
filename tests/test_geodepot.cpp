@@ -28,8 +28,8 @@ std::vector<DataItem> standard_items() {
 }
 
 std::map<std::string, std::vector<std::string>> standard_suites() {
-  return {{"all", {"alpha/points", "beta/blocks"}},
-          {"alpha", {"alpha/points"}}};
+  return {{"all", {"alpha", "beta"}},
+          {"alpha", {"alpha"}}};
 }
 
 TestEnv standard_env() { return TestEnv(standard_items(), standard_suites()); }
@@ -133,7 +133,7 @@ TEST_CASE("release metadata must match the lock", "[geodepot][metadata]") {
   SECTION("index digest mismatch") {
     TestEnv env = standard_env();
     env.fixture.mutate_release(
-        [](json& rel) { rel["index_sha256"] = std::string(64, '0'); });
+        [](json& rel) { rel["index"]["sha256"] = std::string(64, '0'); });
     REQUIRE(expect_error([&] { env.prepare("all"); }) == ErrorCode::metadata);
   }
 
@@ -155,7 +155,7 @@ TEST_CASE("release metadata must match the lock", "[geodepot][metadata]") {
   SECTION("suite entry absent from the index") {
     TestEnv env = standard_env();
     env.fixture.mutate_release([](json& rel) {
-      rel["suites"]["all"]["casespecs"].push_back("ghost/none");
+      rel["suites"]["all"]["casespecs"].push_back("ghost");
     });
     REQUIRE(expect_error([&] { env.prepare("all"); }) == ErrorCode::metadata);
   }

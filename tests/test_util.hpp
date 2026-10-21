@@ -356,9 +356,13 @@ class Fixture {
     json suites_json = json::object();
     for (auto& [name, keys] : suites)
       suites_json[name] = {{"casespecs", keys}};
+    json cases_json = json::object();
+    for (auto& [key, item] : items)
+      cases_json[item.case_name] = {{"casespec", key}};
     json rel = {{"version", version},
-                {"index_sha256", index_sha256},
+                {"index", {{"path", ".geodepot/index.geojson"}, {"sha256", index_sha256}}},
                 {"status", "complete"},
+                {"cases", cases_json},
                 {"suites", suites_json}};
     std::ofstream(release_path()) << rel.dump(2) << '\n';
   }
