@@ -33,7 +33,7 @@ jobs:
             target: x64-osx
             triplet: x64-osx
             extra: ''
-          - os: macos-14
+          - os: macos-15
             target: arm64-osx
             triplet: arm64-osx
             extra: ''
