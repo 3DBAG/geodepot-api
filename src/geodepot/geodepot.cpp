@@ -179,7 +179,7 @@ void extract(const fs::path&tar,const fs::path&tmp,const Art&a){
   while((r=archive_read_next_header(ar,&e))==ARCHIVE_OK){
     std::string name=archive_entry_pathname(e);
     fs::path rel(name);
-    if(name.empty()||rel.is_absolute()||name.find('\\')!=std::string::npos||std::any_of(rel.begin(),rel.end(),[](auto&p){return p=="..";})||rel.begin()->string()!=a.d||archive_entry_symlink(e)||archive_entry_hardlink(e)||(archive_entry_filetype(e)!=AE_IFREG&&archive_entry_filetype(e)!=AE_IFDIR))die(geodepot::ErrorCode::integrity,"unsafe archive entry: "+name);
+    if(name.empty()||rel.is_absolute()||name.find('\\')!=std::string::npos||std::any_of(rel.begin(),rel.end(),[](const auto& component){return component=="..";})||rel.begin()->string()!=a.d||archive_entry_symlink(e)||archive_entry_hardlink(e)||(archive_entry_filetype(e)!=AE_IFREG&&archive_entry_filetype(e)!=AE_IFDIR))die(geodepot::ErrorCode::integrity,"unsafe archive entry: "+name);
     if(archive_entry_filetype(e)==AE_IFDIR){fs::create_directories(tmp/rel);continue;}
     if((uint64_t)archive_entry_size(e)>a.n-expanded)die(geodepot::ErrorCode::integrity,"archive expansion exceeds data size");
     fs::create_directories((tmp/rel).parent_path());

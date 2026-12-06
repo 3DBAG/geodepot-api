@@ -453,7 +453,11 @@ class HttpServer {
       throw std::runtime_error("cannot bind loopback server");
     }
     sockaddr_in bound{};
+#ifdef _WIN32
+    int len = sizeof(bound);
+#else
     socklen_t len = sizeof(bound);
+#endif
     getsockname(listen_, reinterpret_cast<sockaddr*>(&bound), &len);
     port_ = ntohs(bound.sin_port);
     thread_ = std::thread([this] { serve(); });

@@ -20,6 +20,10 @@ target_link_libraries(geodepot-unit-tests PRIVATE
   OpenSSL::Crypto
   nlohmann_json::nlohmann_json
   ${GEODEPOT_ARCHIVE_TARGET})
+if(WIN32)
+  target_compile_definitions(geodepot-unit-tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+  target_link_libraries(geodepot-unit-tests PRIVATE ws2_32)
+endif()
 
 add_test(NAME geodepot-unit-tests COMMAND geodepot-unit-tests)
 set_tests_properties(geodepot-unit-tests PROPERTIES TIMEOUT 300)
